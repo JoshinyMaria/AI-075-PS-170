@@ -1,0 +1,7 @@
+theatre_id,weekday,specialty
+OT1,Thu,GENERAL_SURGERY
+OT2,Thu,ENT
+OT3,Thu,CARDIAC
+OT4,Thu,ORTHO
+OT5,Thu,GYNAE
+OT6,Thu,EMERGENCY
