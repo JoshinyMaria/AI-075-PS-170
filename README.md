@@ -140,13 +140,6 @@ A case is "placed" once `theatre_id` and `start` are set. `end = start + duratio
 
 **More detail:** *(links to your design section and notes)*
 
----
 
-## Submission checklist
 
-- [ ] README (this file)
-- [ ] Design document (PDF)
-- [ ] Test suite
-- [ ] Decision log
-- [ ] 5-minute demo video link
-- [ ] Reply on the email thread with subject **"AI-075 – Final Submission"**
+
