@@ -19,7 +19,7 @@ A command-file driven engine (no UI) that books elective surgeries into theatre 
 | Part | Owner | Status |
 |---|---|---|
 | Resources, constraints, block release, loaders (BR-01 to BR-04) | A | Done |
-| Request and history loaders, duration estimator, scheduler, reports (BR-05 to BR-09) | B | In progress |
+| Request and history loaders, duration estimator, scheduler, reports (BR-05 to BR-09) | B | Done |
 | Event handling, emergency, urgent, bumping, rescheduling (BR-10 to BR-13) | C | In progress |
 | Main program (command file in, schedules and reports out) | All | Not started |
 
