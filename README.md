@@ -122,7 +122,7 @@ A case is "placed" once `theatre_id` and `start` are set. `end = start + duratio
 
 **Edge cases tested:** exactly 3 prior cases, case ending exactly 30 minutes after close, overrun pushing a later case past the overtime limit.
 
-**More detail:** docs/decision_log_member_b.md
+**More detail:** [`docs/decision_log_member_b.md`](docs/decision_log_member_b.md)
 
 ## Member C: Live events (Jewin Jinson, 2462084)
 
