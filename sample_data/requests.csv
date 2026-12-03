@@ -1,0 +1,8 @@
+case_id,patient,procedure,surgeon_id,specialty,urgency,requested_date,equipment,anaesthesia,asa,paediatric,diabetic,infectious
+R01,Asha,KNEE,S01,ORTHO,ELECTIVE,2026-12-03,C-arm,REGIONAL,2,no,no,no
+R02,Ben,HIP,S01,ORTHO,ELECTIVE,2026-12-03,C-arm,GENERAL,3,no,no,no
+R03,Chitra,HERNIA,S02,GENERAL_SURGERY,ELECTIVE,2026-12-03,Laparoscopy tower,GENERAL,1,no,yes,no
+R04,Dev,APPY,S02,GENERAL_SURGERY,ELECTIVE,2026-12-03,Laparoscopy tower,GENERAL,2,yes,no,no
+R05,Esha,TONSIL,S03,ENT,ELECTIVE,2026-12-03,,LOCAL,1,yes,no,no
+R06,Farid,SINUS,S03,ENT,ELECTIVE,2026-12-03,Microscope,GENERAL,2,no,no,yes
+R07,Gita,HERNIA,S02,GENERAL_SURGERY,ELECTIVE,2026-12-03,Laparoscopy tower,GENERAL,4,no,no,no
