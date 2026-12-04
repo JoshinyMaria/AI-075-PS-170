@@ -20,8 +20,8 @@ A command-file driven engine (no UI) that books elective surgeries into theatre 
 |---|---|---|
 | Resources, constraints, block release, loaders (BR-01 to BR-04) | A | Done |
 | Request and history loaders, duration estimator, scheduler, reports (BR-05 to BR-09) | B | Done |
-| Event handling, emergency, urgent, bumping, rescheduling (BR-10 to BR-13) | C | In progress |
-| Main program (command file in, schedules and reports out) | All | Not started |
+| Event handling, emergency, urgent, bumping, rescheduling (BR-10 to BR-13) | C | Integrated with B seams; 83 tests |
+| Main program (command file in, schedules and reports out) | All | Implemented |
 
 *Update this table as parts are finished.*
 
@@ -126,16 +126,63 @@ A case is "placed" once `theatre_id` and `start` are set. `end = start + duratio
 
 ## Member C: Live events (Jewin Jinson, 2462084)
 
-*Jewin: fill this in.*
+**Modules:** `live_models.py`, `event_loader.py`, `placement.py`, `bump.py`,
+`emergency.py`, `reschedule.py`, `cancel.py`, `surgeon_unavailable.py`,
+`urgent.py`, `bump_report.py`, `dispatcher.py`, and the temporary
+`b_adapter.py`.
 
-**Modules:** *(files)*
+**What it provides:** Live-event validation and deterministic dispatch;
+one placement gate combining A's resource checks with theatre occupancy,
+turnover and overtime; protected emergency bumps; two-day rescheduling;
+cancellation and surgeon-unavailable handling; urgent placement; and a
+provisional bump report. `CASE_OVERRUN` is delegated to B's adapter.
 
-**What it provides:** *(functions and what they do)*
+**Edge cases tested:** inclusive 60-minute emergency deadline and
+premedication boundary; 59-minute premedication protection; resource-conflicted
+bump candidates; latest-start and case-id tie-breaks; no double bump during a
+second emergency; no feasible reschedule; current-day urgent non-displacement;
+turnover, overtime and deterministic equal-time event processing.
 
-**Edge cases tested:** *(list)*
+**More detail:** [Design](docs/design_member_c.md),
+[viva notes](docs/viva_notes_member_c.md),
+[audit and final report](docs/member_c_audit.md).
 
-**More detail:** *(links to your design section and notes)*
+## Main command file and integration check
 
+`main.py` is a thin, provisional runner. Its command file is a CSV with one
+`command,value` pair per row. Required commands are `theatres`, `blocks`,
+`equipment`, `surgeons`, `anaesthetists`, `cases`, `requests`, `events`, and
+`output`. Optional commands are `run_date` (ISO date), `emergency_theatre_id`,
+and `b_module` (importable Python module exposing `load_cases(command,
+resources)` and `schedule_day(day, cases, resources)`). Relative file paths
+are resolved from the command file's folder. If B's module is not integrated,
+the runner reports the missing interface explicitly instead of pretending to
+produce a valid schedule.
 
+The official-data integration test expects:
 
+```text
+sample_data/
+  official/
+    commands_day1.csv
+    commands_day2.csv
+    ...resource, case, request, and event CSVs referenced by those command files
+expected/
+  <Day 1 expected output file>
+  <Day 2 expected output file>
+```
 
+The first two expected files in alphabetical order are compared character by
+character with the respective generated `run_output.txt`; expected filenames
+are not otherwise fixed. Until both folders and the required files exist, the
+test reports **SKIPPED: official sample data not present**.
+
+Run the check with:
+
+```text
+python -m pytest -q tests/test_integration_expected.py
+```
+
+The command-file syntax and expected-output pairing are provisional pending
+the official sample package. The main program writes `run_output.txt`,
+`event_log.txt`, and `bump_report.csv` to its output folder.
