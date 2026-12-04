@@ -19,9 +19,9 @@ A command-file driven engine (no UI) that books elective surgeries into theatre 
 | Part | Owner | Status |
 |---|---|---|
 | Resources, constraints, block release, loaders (BR-01 to BR-04) | A | Done |
-| Request and history loaders, duration estimator, scheduler, reports (BR-05 to BR-09) | B | In progress |
-| Event handling, emergency, urgent, bumping, rescheduling (BR-10 to BR-13) | C | Implemented; B integration pending |
-| Main program (command file in, schedules and reports out) | All | Provisional CLI implemented; B integration pending |
+| Request and history loaders, duration estimator, scheduler, reports (BR-05 to BR-09) | B | Done |
+| Event handling, emergency, urgent, bumping, rescheduling (BR-10 to BR-13) | C | In progress |
+| Main program (command file in, schedules and reports out) | All | Not started |
 
 *Update this table as parts are finished.*
 
@@ -116,17 +116,13 @@ A case is "placed" once `theatre_id` and `start` are set. `end = start + duratio
 
 ## Member B: Day scheduler (Joann Binny, 2462088)
 
-*Joann: fill this in.*
+**Modules:** surgery_requests.py, estimator.py, scheduler.py, overrun.py, reports.py
 
-**Modules:** *(files)*
+**What it provides:** loaders for requests and history, estimate (BR-05), Scheduler with schedule_day, find_slot, commit, remove (BR-06 to BR-08), handle_overrun, and schedule and utilisation reports (BR-09).
 
-**What it provides:** *(functions and what they do)*
+**Edge cases tested:** exactly 3 prior cases, case ending exactly 30 minutes after close, overrun pushing a later case past the overtime limit.
 
-**Edge cases tested:** *(list)*
-
-**More detail:** *(links to your design section and notes)*
-
----
+**More detail:** [`docs/decision_log_member_b.md`](docs/decision_log_member_b.md)
 
 ## Member C: Live events (Jewin Jinson, 2462084)
 
