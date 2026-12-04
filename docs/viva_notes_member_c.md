@@ -49,3 +49,21 @@ continues. If neither date has a feasible slot, the case is recorded as
    `test_bump_selection.py` and keep the result deterministic.
 
 After each edit, run `python -m pytest -q`.
+
+## How C now calls Member B
+
+`placement.can_place` remains the only C insertion gate. For turnover it calls
+`b_adapter.turnover_minutes`, which wraps B's real
+`turnover_minutes(theatre, previous_infectious)`. For `CASE_OVERRUN`,
+`dispatcher.py` passes both event and LiveState to `b_adapter.handle_overrun`;
+the adapter builds B's Scheduler view, calls B's real overrun function and
+copies mutations back. `load_cases` and `schedule_day` are also wrapped, while
+`find_slot` stays C-owned because B uses a 15-minute grid and no exact
+surgeon-unavailable/excluded-case contract.
+
+**Live-change example — swapping the turnover rule:** change B's
+`turnover_minutes(theatre, previous_infectious)` in `scheduler.py`, then run
+the differential tests. C's adapter automatically calls the new result, so
+`placement.can_place` needs no new rule copy. If B changes 30/45/60 or
+cardiac precedence, record the BR-06 difference in `member_c_audit.md` rather
+than silently changing C's meaning.

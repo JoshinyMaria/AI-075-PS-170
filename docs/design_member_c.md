@@ -11,7 +11,7 @@
 | `live_models.py` | `LiveEvent`, `LiveCaseInfo`, `BumpRecord`, `LiveState` | Sidecar live state; leaves shared `Case` unchanged. |
 | `event_loader.py` | `validate_event`, `sort_events`, `load_events` | Validate the assumed CSV schema, report file/line errors, and order by timestamp then file sequence. |
 | `placement.py` | `can_place`, `place_case` | Single placement gate for resources, theatre conflicts, turnover, opening and overtime. |
-| `b_adapter.py` | `turnover_minutes`, `is_infectious`, `handle_overrun`, `find_slot`, `load_cases`, `schedule_day` | Replaceable B-owned fallbacks while B's scheduler code is absent. |
+| `b_adapter.py` | `turnover_minutes`, `is_infectious`, `handle_overrun`, `find_slot`, `load_cases`, `schedule_day`, reports | Thin wrappers over B real functions; C exact-boundary `find_slot` remains fallback. |
 | `bump.py` | `is_premedicated`, `is_bumpable`, `candidate_bumps`, `select_bump`, `apply_bump` | BR-10 latest feasible bump selection and BR-11 protection. |
 | `emergency.py` | `compute_deadline`, `find_free_slot`, `insert_emergency`, `handle_no_slot`, `handle_emergency_add` | BR-10 free/emergency theatre first, then eligible elective bump; 60-minute deadline. |
 | `reschedule.py` | `reschedule_case` | BR-12 earliest slot in the next two dates in the same specialty block; otherwise `UNSCHEDULED`. |
@@ -114,23 +114,19 @@ order.
 
 ## B integration points and current limitations
 
-- Replace `b_adapter.py`'s single alias line
-  `handle_overrun = _fallback_handle_overrun` with the import of Member B's
-  real `handle_overrun(event)` once its module is confirmed.
-- Replace `b_adapter.py`'s single alias line
-  `turnover_minutes = _fallback_turnover_minutes` with the import of B's final
-  turnover function once its signature is supplied. The `is_infectious`
-  fallback also needs B's infectious-case metadata interface. While no explicit
-  live flag is set, it tolerates an optional `case.infectious` attribute.
-- `find_slot(case, theatre_id, first, last, state)` is a temporary wrapper over
-  C's candidate-boundary search. Replace the adapter alias when B confirms an
-  equivalent function or wrap the confirmed API there; all C callers continue
-  importing from `b_adapter`.
-- `load_cases` and `schedule_day` fallbacks raise a clear
-  `BNotIntegratedError`. `main.py` can use a B module named by `b_module`; it
-  expects `load_cases(command, resources)` and
-  `schedule_day(day, cases, resources)` until B provides confirmed contracts.
-- `CASE_OVERRUN` is not implemented here; dispatcher delegates only.
+- `turnover_minutes(after_case, theatre, state)` wraps B's real
+  `turnover_minutes(theatre, previous_infectious)`.
+- `handle_overrun(event, state)` adapts C LiveState to B Scheduler, calls
+  B `handle_overrun(sch, case_id, extra_min)`, copies the live schedule back,
+  logs `OVERTIME`, and reschedules displaced cases through C.
+- `find_slot(case, theatre_id, first, last, state)` remains C's exact-boundary
+  fallback because B's 15-minute grid lacks C deadline/removal/surgeon-window
+  semantics.
+- `load_cases(command, resources)` calls B loader and `apply_estimates`; the
+  returned C Case objects carry estimated duration and optional B metadata
+  attributes.
+- `schedule_day(day, cases, resources)` converts C Cases to B SurgeryRequests,
+  calls B Scheduler, and returns B placed Cases.
 - Event column names, official report layout, emergency-theatre identifier,
   timestamp timezone convention, infectious metadata interface, and exact
   B API contracts need confirmation.

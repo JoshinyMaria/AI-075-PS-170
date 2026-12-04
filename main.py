@@ -8,8 +8,8 @@ import sys
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
-from ot_engine.b_adapter import BNotIntegratedError, load_cases as load_cases_stub
-from ot_engine.b_adapter import schedule_day as schedule_day_stub
+from ot_engine import b_adapter
+from ot_engine.b_adapter import BNotIntegratedError
 from ot_engine.bump_report import format_bump_report, write_bump_report
 from ot_engine.dispatcher import run_all_events
 from ot_engine.event_loader import load_events
@@ -70,7 +70,7 @@ def _resolve_command_paths(values, command_file, output_override=None):
 
 def _b_functions(module_name):
     if not module_name:
-        return load_cases_stub, schedule_day_stub, None
+        return b_adapter.load_cases, b_adapter.schedule_day, b_adapter
     module = importlib.import_module(module_name)
     load_cases = getattr(module, "load_cases", None)
     schedule_day = getattr(module, "schedule_day", None)
@@ -91,11 +91,21 @@ def _case_map(loaded):
     return {case.case_id: case for case in loaded}
 
 
-def _report(module, name, schedule, missing_text):
+def _report(module, name, schedule, missing_text, day=None, state=None):
     function = getattr(module, name, None) if module is not None else None
     if not callable(function):
         return missing_text
-    return str(function(schedule))
+    import inspect
+    try:
+        signature = inspect.signature(function)
+        signature.bind(schedule, day, state)
+    except (TypeError, ValueError):
+        try:
+            signature.bind(schedule, day)
+            return str(function(schedule, day))
+        except (TypeError, ValueError):
+            return str(function(schedule))
+    return str(function(schedule, day, state))
 
 
 def _render_output(schedule_text, utilisation_text, state):
@@ -159,10 +169,14 @@ def run_command_file(command_file, output_override=None):
     schedule_text = _report(
         b_module, "schedule_report", state.schedule,
         "Member B schedule_report not integrated; no schedule report available.",
+        schedule_day_value,
+        state,
     )
     utilisation_text = _report(
         b_module, "utilisation_report", state.schedule,
         "Member B utilisation_report not integrated; no utilisation report available.",
+        schedule_day_value,
+        state,
     )
     output = Path(values["output"])
     output.mkdir(parents=True, exist_ok=True)

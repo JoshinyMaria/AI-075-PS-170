@@ -198,7 +198,7 @@ according to Member A's documentation.
 **Changed**
 
 - `README.md` — Member C section and status.
-- `docs/decision_log.md` — decisions C-01 through C-16.
+- `docs/decision_log.md` — decisions C-01 through C-28.
 
 No A- or B-owned file was edited, and no commit was created.
 
@@ -210,10 +210,11 @@ installing the already-declared `requirements.txt` dependency, ran
 
 ```text
 ...........................................                              [100%]
-43 passed, 1 warning in 0.43s
+84 passed, 2 skipped, 1 warning in 1.07s
 ```
 
-All 16 pre-existing A tests pass; the 27 added C tests pass. The one warning is
+All pre-existing A/B/C tests pass with the 84-test merged suite. The two skips are
+official integration data and the existing integration skip. The one warning is
 from the installed `anyio` pytest plugin:
 
 ```text
@@ -277,8 +278,7 @@ All explicit decisions are in `docs/decision_log.md`, C-01 through C-22:
     records have explicit stable keys.
 20. Slot search uses exact feasibility-change boundaries (event/opening time,
     case end, reprocessing release and turnover), not an assumed time grid.
-21. A queued in-flight case uses status `UNSCHEDULED` until committed.
-22. Equal-time independent events normalize to the same final state; conflicting
+21. Equal-time independent events normalize to the same final state; conflicting
     equal-time events follow file order.
 
 The event field set, `Case.infectious` metadata source, event timezone, emergency
@@ -592,7 +592,7 @@ The full suite was run twice after implementation. Both runs produced the same
 summary:
 
 ```text
-56 passed, 1 skipped, 1 warning
+84 passed, 2 skipped, 1 warning
 ```
 
 The skip is `test_integration_expected.py`, because official input/expected
@@ -673,28 +673,123 @@ Subject: **PS-170 live-event and integration contract questions**
 
 Hi team,
 
-I have completed the Member C live-event layer and added a provisional main
-runner. I have kept the assumptions isolated, but need the official contracts
-before final integration. Could you please confirm:
+I have completed Member C integration with Member B's actual scheduler seams.
+B's turnover, load/estimate, schedule day and overrun implementations are now
+wrapped. C's exact-boundary find-slot fallback remains in place because B's
+finder uses 15-minute starts and lacks surgeon/deadline/exclusion semantics.
+The remaining team decisions are:
 
-1. What are the official event CSV headers, how is the payload encoded, and
-   what timezone convention do event timestamps use?
-2. How is the emergency theatre identified?
-3. Does “suitable theatre” include constraints beyond the placement gate?
-4. Does exactly 60 minutes before start count as premedicated?
-5. What is the required fallback when an emergency cannot meet its deadline?
-6. Does “next 2 days” mean the next two calendar dates, or include later slots
-   on the same day?
-7. What are the exact bump-report headers, column order, spacing, and row
-   ordering?
-8. Does a released block remain usable by its original specialty?
-9. What cutoff snapshot should be passed to `is_block_released`?
-10. Should equal-time events always preserve file order, including when
-    independent equal-time input rows are shuffled?
+1. Should emergency-theatre placement be tried first, or should free theatres
+   be tried before the designated emergency theatre?
+2. For `SURGEON_UNAVAILABLE`, should an affected case be rescheduled, or should
+   the engine look for a substitute surgeon?
+3. When a cancellation or early finish frees a slot, should later cases move
+   forward, or stay at their original starts?
+4. Can one emergency require more than one bump when it overlaps two electives?
 
-I have not inferred answers to these questions. For integration, B should
-also send the `find_slot` and `handle_overrun` signatures and confirm the
-cutoff-booking snapshot owner.
+Please also confirm the official event schema/report format and the
+`cases_booked_by_cutoff` snapshot owner. I have not inferred answers to these
+open decisions.
 
 Thanks,  
 Jewin
+
+## B integration evaluation
+
+**Top conflicts found:** 0.  The only integration stop item is capability-based:
+`Scheduler.find_slot` cannot replace C's BR-12 search because it accepts a
+`SurgeryRequest`, a day list, and no surgeon-unavailable/exclusion deadline
+contract.  C therefore keeps the exact-boundary adapter fallback.
+
+### Member B function inventory
+
+| Function / class | Verdict | Signature and types | File and line |
+|---|---|---|---|
+| `load_cases` | EXISTS | `(history_path, requests_path, equipment_counts=None, surgeon_ids=None) -> (requests, history, errors)`; paths are `str`/`Path`, but date fields use `datetime.date` | `ot_engine/surgery_requests.py:151` |
+| `estimate` | EXISTS | `(request: SurgeryRequest, history: Iterable[HistoryRecord]) -> int`; duration is minutes `int`, rounded up to 15 | `ot_engine/estimator.py:17` |
+| `schedule_day` | EXISTS | `Scheduler.schedule_day(self, day: date, requests: Iterable[SurgeryRequest]) -> list[SurgeryRequest]` unscheduled | `ot_engine/scheduler.py:158` |
+| `find_slot` | EXISTS / LIMITATION | `Scheduler.find_slot(self, request: SurgeryRequest, days: Iterable[date], allow_released=False) -> Slot|None`; `Slot.start` is naive `datetime`, `day` is `date` | `ot_engine/scheduler.py:128` |
+| `handle_overrun` | EXISTS / WRAP | `(sch: Scheduler, case_id: str, extra_min: int) -> list[SurgeryRequest]`; extra and overtime are minutes `int`, schedule times are naive `datetime` | `ot_engine/overrun.py:10` |
+| `turnover_minutes` | EXISTS | `(theatre: Theatre, previous_infectious: bool) -> int` | `ot_engine/scheduler.py:34` |
+| `sequence` | EXISTS | `(requests: Iterable[SurgeryRequest]) -> list[SurgeryRequest]` | `ot_engine/scheduler.py:27` |
+| `schedule_lines` / `utilisation_lines` | EXISTS / NO DYNAMIC NAME | `(sch: Scheduler, day: date) -> list[str]`; utilisation also returns `(theatre_id, pct, flag)` from `utilisation(sch, day)` | `ot_engine/reports.py:4` and `:38` |
+| `print_schedule` / `print_utilisation` | EXISTS | Print-only wrappers, not the main.py dynamic `schedule_report` / `utilisation_report` names | `ot_engine/reports.py:49` |
+
+Quoted B implementations include `SurgeryRequest.duration_min = 0`, filled by
+the estimator, and `estimate()` with ASA 15% uplift plus 15-minute upward
+rounding. `load_cases()` itself only loads and validates; it does **not** apply
+estimates, so C calls `apply_estimates` once through `b_adapter.load_cases`.
+
+### Shared classes and B fields
+
+A did not change `Case`, `Theatre`, or `Block`. B added no shared dataclass
+field. B's new `SurgeryRequest` quote:
+
+```python
+@dataclass
+class SurgeryRequest:
+    case_id: str
+    patient: str
+    procedure: str
+    surgeon_id: str
+    specialty: str
+    urgency: str
+    requested_date: date
+    anaesthesia: str
+    asa: int
+    equipment: tuple = ()
+    paediatric: bool = False
+    diabetic: bool = False
+    infectious: bool = False
+    duration_min: int = 0
+```
+
+It has infectious, ASA, priority-like urgency, procedure and diabetic/
+paediatric metadata, while shared `Case` has none of those except procedure
+absent and urgency absent. C therefore attaches C-visible metadata only to
+`Case` dynamic attributes in `b_adapter.load_cases`.
+
+### Rule differential verdict
+
+| Rule / area | Verdict | Exact difference and concrete disagreement |
+|---|---|---|
+| Theatre overlap | SAME | Both use half-open intervals through `overlaps(s1,e1,s2,e2)`. A case ending 09:00 and one starting 09:00 do not overlap. No disagreement. |
+| Turnover | SAME, with one asymmetric implementation detail | B uses 30 normally, 45 after infectious, 60 in cardiac; precedence makes cardiac 60 even when infectious. C now calls B's function. Example 09:00-10:00 normal then 10:00-11:00: both require 10:30. |
+| Turnover occupied both sides | SAME for placement boundaries | B extends both case windows with their turnover; C checks the gap and applies turnover on the earlier case and trial on the later case. Existing 09:00-10:00, trial 10:30: both allow; trial 10:00: both reject. |
+| Overtime | SAME | B and C allow a case end exactly close+30 and reject close+31. Example close 17:00, start 16:30 duration 60 ends 17:30: allowed; start 16:31 duration 60 ends 17:31: rejected. |
+| Opening/close | SAME | C reads `Theatre.open_min` and `Theatre.close_min`; B's `Scheduler.at(day, close_min)` reads the same field. No disagreement. |
+| Slot grid | C-STRICTER | B `_best_slot` advances 15-minute steps. C fallback probes exact feasibility/feasibility-change boundaries. Example a slot at 09:07 could exist in C; B would test 09:00 then 09:15 and miss it. |
+| Find-slot block/cutoff | C-STRICTER / KEEP | B horizon is caller-supplied days, does not accept removed case ID or surgeon-unavailable window and `_eligible`/`released` semantics differ from C's `can_place`. C's BR-12 fallback retains next two calendar dates, removal, specialty block and unavailable-window checks. |
+| Overrun | WRAP | B takes `(sch, case_id, extra_min)` and returns displaced `SurgeryRequest` objects; C takes `LiveEvent` and `LiveState`, and the adapter returns a dict with OVERTIME/displaced IDs. B stores overtime as `sch.overtime[case_id] = minutes`. C logs `OVERTIME: case_id N minutes past close`. |
+
+### Seam decisions
+
+| Seam | Verdict | Reason |
+|---|---|---|
+| `turnover_minutes` | REPLACE / WRAP | C wrapper calls B's real `(Theatre, bool) -> int` and translates live infectious metadata. |
+| `handle_overrun` | WRAP | C constructs an adapter Scheduler, calls B real overrun, copies mutations back, logs OVERTIME and reschedules displaced live cases. |
+| `find_slot` | KEEP FALLBACK | B uses a 15-minute grid and cannot model C's exact surgeon-unavailable/exclude removed case contract. |
+| `load_cases` | WRAP | C adapter translates command/Resources to B file paths and applies B estimates once. |
+| `schedule_day` | WRAP | C adapter converts live `Case` objects to `SurgeryRequest`, calls B Scheduler, and returns placed `Case` objects. |
+| `placement.py` fallbacks | KEEP C gate / WRAP turnover | A `check_resources` and C surgeon-unavailable remain mandatory. B canonical occupancy implementation requires a `Scheduler` object and is not a reusable C LiveState predicate, so C duplicate overlap/overtime logic remains the single gate and turnover is B-backed. |
+
+### Baseline and integration test summary
+
+- Before integration: `78 passed, 1 skipped`.
+- After initial integration: `84 passed, 2 skipped` (new contract/differential tests included).
+- Second run: `84 passed, 2 skipped`.
+- Existing test change: `tests/test_determinism.py` now asserts the real
+  overrun call shape `(event, state)` instead of `(event)`, because BR-08 live
+  integration must provide C LiveState.  No assertion was weakened or deleted.
+- Official `sample_data/official/` or `expected/` integration files were absent,
+  so the official pair test skips with that reason.
+
+### Requests to A/B
+
+| File | Line | Suggested change |
+|---|---|---|
+| `ot_engine/scheduler.py` | 128 | `find_slot` should optionally accept an exact deadline, an excluded case ID, and an unavailable window or C LiveState contract. |
+| `ot_engine/reports.py` | 4 / 38 | Export dynamic names `schedule_report(schedule, day)` and `utilisation_report(schedule, day)`, or provide a documented scheduler object contract for adapters. |
+| `ot_engine/surgery_requests.py` | 151 | Preserve estimate state or add an explicit `durations_estimated` indicator so C does not duplicate or miss estimation. |
+| `ot_engine/overrun.py` | 10 | Add a C-compatible event/LiveState entry point or a callback contract and document whether displaced cases are already rescheduled. |
+| `ot_engine/models.py` | 50 | A/B should agree whether shared `Case` needs `infectious`, `asa`, `priority`, `procedure`, `diabetic`, `paediatric`, and `status` fields; C does not request a local edit. |

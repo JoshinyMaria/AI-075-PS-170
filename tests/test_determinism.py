@@ -36,7 +36,8 @@ def test_case_overrun_is_delegated_to_member_b_adapter_only():
         from ot_engine.dispatcher import handle_event
 
         assert handle_event(event, state) == "delegated"
-        handler.assert_called_once_with(event)
+        # BR-08 integration requires C LiveState so B can mutate and reschedule consistently.
+        handler.assert_called_once_with(event, state)
 
 
 def test_unknown_and_malformed_events_are_logged_and_skipped():

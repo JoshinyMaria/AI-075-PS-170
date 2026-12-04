@@ -62,10 +62,20 @@ def handle_event(event, state):
         )
         return schedule_urgent(case, state, event.timestamp)
     if event.type == "CASE_OVERRUN":
-        state.event_log.append(
-            f"{event.timestamp.isoformat()} CASE_OVERRUN delegated to Member B"
-        )
-        return handle_overrun(event)
+        try:
+            result = handle_overrun(event, state)
+            status = result["status"] if isinstance(result, dict) else str(result)
+            state.event_log.append(
+                f"{event.timestamp.isoformat()} CASE_OVERRUN: "
+                f"{status} case={event.case_id}"
+            )
+            return result
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            state.event_log.append(
+                f"{event.timestamp.isoformat()} CASE_OVERRUN rejected: "
+                f"{type(exc).__name__}: {exc}"
+            )
+            return False
     handlers = {
         "EMERGENCY_ADD": handle_emergency_add,
         "CANCEL": handle_cancel,

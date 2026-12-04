@@ -30,9 +30,9 @@ are handled separately; surgeon unavailability does not count as a bump.
 `CASE_OVERRUN` is routed to a replaceable Member B adapter and is not
 implemented in Member C.
 
-**Validation at initial implementation:** `python -m pytest -q` — **43 passed,
-1 warning** (16 existing A tests and 27 new C tests). Follow-up verification
-and the latest test totals are recorded in Section 10.
+**Validation at initial implementation:** `python -m pytest -q` — **78 passed,
+1 skipped** before B integration. Follow-up B integration verification is
+recorded in Section 10.
 
 ## 2. Scope boundaries and shared-code integration
 
@@ -139,7 +139,7 @@ live schedule changes only after candidate selection.
 - A free slot is sought before displacement. The configured emergency theatre
   has priority; all other theatres are ordered by theatre ID.
 - If no free slot exists, `select_bump` searches feasible future elective
-  cases in the proposed theatre(s), using the placement gate on the
+  cases across all theatres, using the placement gate on the
   candidate-removed schedule.
 - The bumped elective is moved to the reschedule queue after emergency
   placement succeeds.
@@ -268,11 +268,10 @@ The 27 new tests cover:
 
 ```text
 python -m pytest -q
-...........................................                              [100%]
-43 passed, 1 warning in 0.32s
+84 passed, 2 skipped, 1 warning
 ```
 
-There are 16 pre-existing A tests and 27 new C tests. The single warning is
+The merged suite contains 84 passing tests and 2 skips. The single warning is
 from the installed `anyio` pytest plugin (`PytestRemovedIn10Warning` about
 `CallSpec2` being renamed to `CallSpec`). Also verified:
 
@@ -349,8 +348,8 @@ Member A's protected files or any Member B files:
   the ten open questions for the team's original email thread.
 
 **Latest verification:** `python -m pytest -q` was run twice; each run
-completed with **56 passed, 1 skipped, 1 third-party warning**. The skip is
-for absent official sample data. `python -m compileall -q main.py ot_engine
+completed with **84 passed, 2 skipped, 1 third-party warning**. The skips are
+for absent official sample data and the existing integration skip. `python -m compileall -q main.py ot_engine
 tests scripts` passed. The full audit has the exact repeated output summary
 and adapter line numbers.
 
