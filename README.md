@@ -20,7 +20,7 @@ A command-file driven engine (no UI) that books elective surgeries into theatre 
 |---|---|---|
 | Resources, constraints, block release, loaders (BR-01 to BR-04) | A | Done |
 | Request and history loaders, duration estimator, scheduler, reports (BR-05 to BR-09) | B | Done |
-| Event handling, emergency, urgent, bumping, rescheduling (BR-10 to BR-13) | C | Integrated with B seams; 83 tests |
+| Event handling, emergency, urgent, bumping, rescheduling (BR-10 to BR-13) | C | Done |
 | Main program (command file in, schedules and reports out) | All | Implemented |
 
 *Update this table as parts are finished.*
